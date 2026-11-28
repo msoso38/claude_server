@@ -1,0 +1,9 @@
+.env
+.env.*
+*.local.json
+.claude/projects/
+.claude/todos/
+.claude/statsig/
+*.log
+*.bak
+__pycache__/
