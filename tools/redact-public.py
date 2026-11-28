@@ -58,6 +58,7 @@ SAFE_PORTS = {22, 80, 443}
 LEAK_PATTERNS = [
     r"\b192\.168\.\d{1,3}\.\d{1,3}\b",
     r"\b(?:2a04|fd[0-9a-f]{2}|fe80):[0-9a-fA-F:]{6,}",
+    r"\b[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{0,4}){2,}\b",
     r"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b",
     r"\b[a-z0-9-]+\.ts\.net\b",
 ]
@@ -137,7 +138,11 @@ def replace_names(text: str, inventory: dict) -> tuple[str, int]:
     for name in sorted(private_services(inventory), key=len, reverse=True):
         if not name:
             continue
-        text, n = re.subn(rf"(?i)\b{re.escape(name)}\b", "<private-service>", text)
+        text, n = re.subn(
+            rf"(?i)(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])",
+            "<private-service>",
+            text,
+        )
         count += n
     return text, count
 
@@ -175,6 +180,10 @@ def redact(text: str, inventory: dict | None = None) -> tuple[str, int]:
         "<tailscale>",
         text,
     )
+    count += n
+
+    # Any remaining IPv6-shaped run, including address fragments and EUI-64 MACs.
+    text, n = re.subn(r"\b[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{0,4}){2,}\b", "<ipv6>", text)
     count += n
 
     # Ports attached to an address or a wildcard: 127.0.0.1:5006, *:8920, <lan-ip>:8096.
@@ -248,7 +257,13 @@ def tracked_files() -> list[str]:
 def check() -> int:
     """Report every tracked file that still contains a private address."""
     combined = re.compile("|".join(LEAK_PATTERNS))
-    names = private_services(load_inventory())
+    name_re = re.compile(
+        "|".join(
+            rf"(?<![A-Za-z0-9]){re.escape(n)}(?![A-Za-z0-9])"
+            for n in private_services(load_inventory()) if n
+        ) or r"(?!x)x",
+        re.IGNORECASE,
+    )
     problems = 0
     for rel in tracked_files():
         try:
@@ -256,7 +271,7 @@ def check() -> int:
         except OSError:
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
-            if combined.search(line) or any(n and n in line.lower() for n in names):
+            if combined.search(line) or name_re.search(line):
                 print(f"{rel}:{lineno}: leaks address: {line.strip()[:120]}")
                 problems += 1
     if problems:
@@ -273,7 +288,13 @@ def scan_history() -> int:
     and misses character classes such as \\d.
     """
     combined = re.compile("|".join(LEAK_PATTERNS))
-    names = private_services(load_inventory())
+    name_re = re.compile(
+        "|".join(
+            rf"(?<![A-Za-z0-9]){re.escape(n)}(?![A-Za-z0-9])"
+            for n in private_services(load_inventory()) if n
+        ) or r"(?!x)x",
+        re.IGNORECASE,
+    )
 
     def git(*args: str) -> str:
         return subprocess.run(
@@ -285,11 +306,10 @@ def scan_history() -> int:
         sha = line.split(" ", 1)[0]
         for rel in git("ls-tree", "-r", "--name-only", sha).splitlines():
             blob = git("show", f"{sha}:{rel}")
-            lowered = blob.lower()
             if (
                 combined.search(blob)
                 or scrub_secrets(blob) != blob
-                or any(n and n in lowered for n in names)
+                or name_re.search(blob)
             ):
                 print(f"{line}  ({rel})")
                 hits += 1
