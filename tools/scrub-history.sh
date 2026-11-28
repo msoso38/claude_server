@@ -21,7 +21,7 @@ APPLY=${1:-}
 REDACTOR=$(mktemp -d)/redact-public.py
 cp tools/redact-public.py "$REDACTOR"
 trap 'rm -rf "$(dirname "$REDACTOR")"' EXIT
-FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --stdin"
+FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place"
 
 if [ -n "$(git status --porcelain)" ]; then
   echo "Working tree is not clean. Commit or stash first." >&2

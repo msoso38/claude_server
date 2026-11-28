@@ -91,7 +91,7 @@ LEAK_PATTERNS = [
 
 # Obvious credential shapes, used by --scan-history and --stdin.
 SECRET_PATTERNS = [
-    r"(?i)(api[_-]?key|secret[_-]?key|token|password|passwd)\s*[:=]\s*['\"]?[^\s'\"]{12,}",
+    r"(?:api[_-]?key|secret[_-]?key|token|password|passwd)\s*[:=]\s*['\"]?[^\s'\"]{12,}",
     r"AKIA[0-9A-Z]{16}",
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
     r"gh[pousr]_[0-9A-Za-z]{36,}",
@@ -152,19 +152,52 @@ def redact(text: str) -> tuple[str, int]:
 
 
 def scan_history() -> int:
-    """Print every commit that adds or removes an address or an obvious credential."""
-    pattern = "|".join(LEAK_PATTERNS + SECRET_PATTERNS)
-    out = subprocess.run(
-        ["git", "-C", str(ROOT), "log", "--all", "-G" + pattern, "--format=%h %s"],
-        capture_output=True, text=True, check=False,
-    )
-    lines = [line for line in out.stdout.splitlines() if line]
-    if lines:
-        print("\n".join(lines))
-        print(f"\n{len(lines)} commit(s) contain addresses or credential-shaped text.")
+    """Print every commit whose tree holds an address or an obvious credential.
+
+    Git's own -G regex is POSIX flavoured, so the matching is done in Python against
+    each commit's blobs instead of asking git to grep.
+    """
+    combined = re.compile("|".join(LEAK_PATTERNS + SECRET_PATTERNS))
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=False
+        ).stdout
+
+    commits = git("log", "--all", "--format=%h %s").splitlines()
+    hits = 0
+    for line in commits:
+        sha = line.split(" ", 1)[0]
+        for rel in git("ls-tree", "-r", "--name-only", sha).splitlines():
+            blob = git("show", f"{sha}:{rel}")
+            if len(blob) > 200_000 or "\x00" in blob[:<port>]:
+                continue
+            if combined.search(blob) or re.search(
+                SECRET_PATTERNS[0], blob, re.IGNORECASE
+            ):
+                print(f"{line}  ({rel})")
+                hits += 1
+                break
+    if hits:
+        print(f"\n{hits} commit(s) contain addresses or credential-shaped text.")
         return 1
     print("History is clean.")
     return 0
+
+
+def write_in_place() -> None:
+    """Redact the given files on disk. Used by the history scrub, not by normal runs."""
+    for name in sys.argv[1:]:
+        path = pathlib.Path(name)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        redacted, _ = redact(text)
+        for pattern in SECRET_PATTERNS:
+            redacted = re.sub(pattern, "<redacted-secret>", redacted)
+        if redacted != text:
+            path.write_text(redacted, encoding="utf-8")
 
 
 def tracked_files() -> list[str]:
@@ -201,6 +234,9 @@ def main(argv: list[str]) -> int:
         for pattern in SECRET_PATTERNS:
             text = re.sub(pattern, "<redacted-secret>", text)
         sys.stdout.write(text)
+        return 0
+    if "--in-place" in argv:
+        write_in_place()
         return 0
     if "--scan-history" in argv:
         return scan_history()
