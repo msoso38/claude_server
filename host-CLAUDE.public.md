@@ -60,7 +60,7 @@ All eleven subdomains were verified healthy through nginx on 2026-11-28.
 
 **Firewall posture.** `ufw status numbered` is authoritative. Summary: allow 80/tcp, 443/tcp, <port>/tcp, <port>/tcp, <port>/udp, 22/tcp (rate-limited), everything on `tailscale0`, everything from `<lan-subnet>`, Minecraft <port> tcp+udp. `<port>/tcp` is allowed from `<lan-subnet>` and explicitly denied elsewhere. <port> and <port> have deny-before-allow tail entries, so read the numbered list rather than guessing.
 
-**Not reachable from the internet (by design):** Prometheus <port>, node_exporter <port>, cAdvisor <port>, blackbox <port>, VictoriaMetrics <port>, Gluetun <port>, torr-bridge <port>, mc-monitor <port>, pufferpanel <port>/<port> direct, dispatcharr <port> direct, aiostreams <port> direct, sfr-exporter <port>, speedtest <port>, CrowdSec <port>/<port>, Jupyter <port>, Grafana <port>, ntfy <port>, <private-service> <port>, <private-service> <port>, Dockge <port>. Verify with `curl -6` against the public IPv6, not against the LAN.
+**Not reachable from the internet (by design):** Prometheus 9090, node_exporter 9100, cAdvisor <port>, blackbox 9115, VictoriaMetrics 8428, Gluetun <port>, torr-bridge 8097, mc-monitor 9150, pufferpanel <port>/<port> direct, dispatcharr <port> direct, aiostreams <port> direct, sfr-exporter <port>, speedtest <port>, CrowdSec <port>/<port>, Jupyter <port>, Grafana <port>, ntfy <port>, <private-service> <port>, <private-service> <port>, Dockge <port>. Verify with `curl -6` against the public IPv6, not against the LAN.
 
 **Legacy high-port blocks** were retired 2026-11-28: symlinks removed, config files kept unlinked in `sites-available/` and `/etc/nginx/legacy-disabled/`, matching UFW allows removed. Do not relink them.
 

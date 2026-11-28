@@ -72,7 +72,7 @@ def write_hosts(data: dict) -> None:
         host = node["url"].split("://", 1)[-1].rstrip("/")
         hosts.append((host, node["label"], node.get("backend", "")))
     for host, label, _backend in sorted(hosts):
-        lines.append(f"{meta['lan_ip']:<<port>} {host}")
+        lines.append(f"{meta['lan_ip']:<15} {host}")
     HOSTS_OUT.parent.mkdir(parents=True, exist_ok=True)
     HOSTS_OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -90,15 +90,15 @@ HTML_TEMPLATE = r"""<!doctype html>
     --edge:#3b4658; --hi:#ffffff;
   }
   *{box-sizing:border-box}
-  html,body{height:<port>%;margin:0}
-  body{background:var(--bg);color:var(--text);font:<port>px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
-  header{display:flex;gap:<port>px;align-items:center;padding:<port>px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-  header h1{font-size:<port>px;margin:0 8px 0 0;font-weight:<port>;letter-spacing:.2px}
-  header .meta{color:var(--muted);font-size:<port>px}
-  input[type=search]{background:var(--panel);border:1px solid var(--line);color:var(--text);padding:7px 10px;border-radius:8px;min-width:<port>px;outline:none}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--text);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  header{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  header h1{font-size:15px;margin:0 8px 0 0;font-weight:600;letter-spacing:.2px}
+  header .meta{color:var(--muted);font-size:12px}
+  input[type=search]{background:var(--panel);border:1px solid var(--line);color:var(--text);padding:7px 10px;border-radius:8px;min-width:220px;outline:none}
   input[type=search]:focus{border-color:var(--accent)}
   .filters{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
-  .filters button{background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:6px 10px;border-radius:<port>px;cursor:pointer;font-size:<port>px}
+  .filters button{background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:6px 10px;border-radius:999px;cursor:pointer;font-size:12px}
   .filters button.on{color:var(--text);border-color:currentColor}
   .filters button[data-g=clients].on{color:var(--clients)}
   .filters button[data-g=proxy].on{color:var(--proxy)}
@@ -107,24 +107,24 @@ HTML_TEMPLATE = r"""<!doctype html>
   main{display:flex;height:calc(100% - 52px)}
   #stage{flex:1;position:relative;overflow:hidden;cursor:grab}
   #stage.dragging{cursor:grabbing}
-  svg{width:<port>%;height:<port>%;display:block;touch-action:none}
-  aside{width:<port>px;flex:none;background:var(--panel);border-left:1px solid var(--line);padding:<port>px;overflow:auto}
-  aside h2{font-size:<port>px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
-  aside .empty{color:var(--muted);font-size:<port>px}
+  svg{width:100%;height:100%;display:block;touch-action:none}
+  aside{width:340px;flex:none;background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow:auto}
+  aside h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+  aside .empty{color:var(--muted);font-size:13px}
   aside dl{margin:0}
-  aside dt{color:var(--muted);font-size:<port>px;text-transform:uppercase;letter-spacing:.06em;margin-top:<port>px}
-  aside dd{margin:2px 0 0;font-size:<port>px;word-break:break-word}
-  aside a.open{display:inline-block;margin-top:<port>px;background:#1f6feb;color:#fff;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:<port>px}
+  aside dt{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-top:12px}
+  aside dd{margin:2px 0 0;font-size:13px;word-break:break-word}
+  aside a.open{display:inline-block;margin-top:14px;background:#1f6feb;color:#fff;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:13px}
   aside a.open:hover{background:#388bfd}
-  aside .list{margin-top:<port>px;border-top:1px solid var(--line);padding-top:<port>px}
-  aside .list a{display:block;color:var(--text);text-decoration:none;padding:5px 6px;border-radius:6px;font-size:<port>px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  aside .list{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
+  aside .list a{display:block;color:var(--text);text-decoration:none;padding:5px 6px;border-radius:6px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   aside .list a:hover{background:#1c2430}
-  aside .list a span{color:var(--muted);font-size:<port>px;margin-left:6px}
+  aside .list a span{color:var(--muted);font-size:11px;margin-left:6px}
   svg text{user-select:none}
   .node{cursor:pointer}
-  .node rect{stroke-width:1.5;rx:<port>}
-  .node text{fill:var(--text);font-size:<port>px;font-weight:<port>;pointer-events:none}
-  .node .sub{fill:var(--muted);font-size:10.5px;font-weight:<port>}
+  .node rect{stroke-width:1.5;rx:10}
+  .node text{fill:var(--text);font-size:13px;font-weight:500;pointer-events:none}
+  .node .sub{fill:var(--muted);font-size:10.5px;font-weight:400}
   .node.clients rect{fill:#1b212a;stroke:var(--clients)}
   .node.proxy rect{fill:#2a2118;stroke:var(--proxy)}
   .node.public rect{fill:#12261f;stroke:var(--public)}
@@ -134,9 +134,9 @@ HTML_TEMPLATE = r"""<!doctype html>
   .edge.dim{opacity:.12}
   .node.dim{opacity:.18}
   .node.hi rect{stroke:var(--hi);stroke-width:2.5}
-  .elabel{fill:var(--muted);font-size:<port>px;opacity:0;pointer-events:none}
+  .elabel{fill:var(--muted);font-size:10px;opacity:0;pointer-events:none}
   .elabel.show{opacity:1}
-  .hint{position:absolute;left:<port>px;bottom:<port>px;color:var(--muted);font-size:11.5px;pointer-events:none}
+  .hint{position:absolute;left:14px;bottom:12px;color:var(--muted);font-size:11.5px;pointer-events:none}
 </style>
 </head>
 <body>

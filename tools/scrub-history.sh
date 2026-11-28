@@ -41,7 +41,7 @@ fi
 FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --tree-filter "$FILTER" -- --all
 echo
 echo "Verifying that no commit still contains a private address..."
-if git log --all -G'(192\.168\.|2a04:<port>)' --oneline | grep .; then
+if ! python3 -I tools/redact-public.py --scan-history >/dev/null; then
   echo "Old addresses still reachable; investigate before pushing." >&2
   exit 1
 fi

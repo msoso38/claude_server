@@ -67,7 +67,7 @@ Verified live: `DOMAIN`, `NTFY_BASE_URL`, `BASE_URL` present in the running cont
   `conf.d/<private-service>.conf` moved to `/etc/nginx/legacy-disabled/`. Source files remain in
   `sites-available/`, unlinked, for rollback. All high-port listeners are gone.
 - UFW allows removed for <port>, <port>, <port>, <port>, <port>, <port>, <port>, <port>, <port>, <port>,
-  <port>, <port>, <port>, <port>. Verified blocked from the public IPv6 address.
+  <port>, <port>, 8097, <port>. Verified blocked from the public IPv6 address.
 - Remaining UFW allows: 80/443, SSH, Tailscale, all of `<lan-subnet>` (LAN-wide, pre-existing),
   Minecraft <port>, Plex <port>/<port>, Jellyfin <port>.
 - LobeChat stopped and `restart=no`; port <port> closed.
@@ -118,10 +118,10 @@ aiostreams, grafana, jupyterlab, server.marceaub.lat (dashboard placeholder).
 |---|---|---|---|
 | Jellyfin HTTPS wake socket | <port> | public IPv6, UFW allowed | only non-Nginx public listener; close if no remote TV |
 | Plex | <port>/<port> | UFW rules exist, service inactive | stale rules, remove |
-| Prometheus / node_exporter / mc-monitor | <port> / <port> / <port> | loopback or LAN only | internal metrics, do not expose |
-| cAdvisor / VictoriaMetrics / exporters | <port> / <port> / <port> etc | loopback only | internal |
+| Prometheus / node_exporter / mc-monitor | 9090 / 9100 / 9150 | loopback or LAN only | internal metrics, do not expose |
+| cAdvisor / VictoriaMetrics / exporters | <port> / 8428 / <port> etc | loopback only | internal |
 | Gluetun control API | <port> | LAN only | keep internal, consider loopback bind |
-| torr-bridge | <port> | LAN only | internal helper |
+| torr-bridge | 8097 | LAN only | internal helper |
 | PufferPanel, dispatcharr, aiostreams direct | <port>/<port>, <port>, <port> | LAN only | proxied already; direct ports unused |
 | LobeChat | <port> | stopped, `restart=no` | closed |
 | SSH, SMB, DNS, Minecraft | 22, 139/445, 53, <port> | non-HTTP | keep |
