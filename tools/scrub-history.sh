@@ -29,10 +29,6 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-# The filter runs inside each old commit's tree, where tools/redact-public.py does not
-# exist yet, so point it at the current script.
-FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place"
-
 if [ "$APPLY" != "--apply" ]; then
   SCRATCH=$(mktemp -d)/rehearsal
   trap 'rm -rf "$(dirname "$SCRATCH")"' EXIT
@@ -40,6 +36,7 @@ if [ "$APPLY" != "--apply" ]; then
   REDACTOR=$(mktemp -d)/redact-public.py
   trap 'rm -rf "$(dirname "$SCRATCH")" "$(dirname "$REDACTOR")"' EXIT
   cp tools/redact-public.py "$REDACTOR"
+  FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place"
 
   BEFORE=$(git -C "$SCRATCH" log --all --format=%H)
   ( cd "$SCRATCH" && FILTER_BRANCH_SQUELCH_WARNING=1 \
@@ -58,7 +55,10 @@ fi
 REDACTOR=$(mktemp -d)/redact-public.py
 trap 'rm -rf "$(dirname "$REDACTOR")"' EXIT
 cp tools/redact-public.py "$REDACTOR"
+FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place"
 
+# The filter runs inside each old commit's tree, where tools/redact-public.py does not
+# exist yet, so it uses the copy above.
 FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --tree-filter "$FILTER" -- --all
 echo
 echo "Verifying that no commit still contains a private address..."
