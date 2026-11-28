@@ -44,7 +44,9 @@ export CLAUDE_REDACT_INVENTORY="$ROOT/infra/inventory.json"
   BEFORE=$(git -C "$SCRATCH" log --all --format=%H)
   ( cd "$SCRATCH" && FILTER_BRANCH_SQUELCH_WARNING=1 \
       git filter-branch --tree-filter "$FILTER" -- --all ) 2>&1 | tr '\r' '\n' | grep -v '^Rewrite '
-  AFTER=$(git -C "$SCRATCH" log --all --format=%H)
+  AFTER=$(git -C "$SCRATCH" log --all --exclude=refs/original/* --format=%H)
+  git -C "$SCRATCH" for-each-ref --format='delete %(refname)' refs/original/ \
+    | git -C "$SCRATCH" update-ref --stdin || true
 
   echo
   echo "Commits whose SHA changed: $(printf '%s\n%s\n' "$BEFORE" "$AFTER" | sort | uniq -u | wc -l)"

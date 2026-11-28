@@ -281,7 +281,7 @@ def scan_history() -> int:
         ).stdout
 
     hits = 0
-    for line in git("log", "--all", "--format=%h %s").splitlines():
+    for line in git("log", "--all", "--exclude=refs/original/*", "--format=%h %s").splitlines():
         sha = line.split(" ", 1)[0]
         for rel in git("ls-tree", "-r", "--name-only", sha).splitlines():
             blob = git("show", f"{sha}:{rel}")
