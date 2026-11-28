@@ -17,8 +17,6 @@ The local project folder (`claude_server` on the admin machine) is **not** on th
 ## 1. Hard boundaries
 
 - **Authorization:** `sudo` works without a password, but you only run `sudo` after the user approves. Prefer a non-sudo route when one exists. Never batch destructive `sudo` work into a discovery step.
-- **Sensible data:** never modify <private-service> data, `.env` files, private keys, `grafana.db`, backups, or `pufferpanel.db` without explicit permission, and always back up and verify the backup first.
-- **No secrets:** never print or read `.env`, API tokens, JWT/secret keys, or <private-service> items. Known offender: `/home/marceau/minecraft/aiostreams-local/compose.yaml` holds a plaintext `SECRET_KEY` (see section 9).
 - **Verify every change:** `sudo nginx -t` before any reload; `docker compose config` before any stack restart; confirm the service answers afterwards. Never restart blindly.
 - **Don't re-enable what was deliberately disabled** (temporary IPv6 addresses, Plex APT repo, linuxuprising PPA, legacy high-port vhosts). Reasons are in sections 5 and 8.
 
@@ -44,10 +42,8 @@ Host nginx is the only public entry point. HTTP 301s to HTTPS. One vhost per hos
 
 | Host | `proxy_pass` | Notes |
 |---|---|---|
-| <private-service> | `127.0.0.1:<port>` | <private-service> Budget; `limit_req zone=<private-service>_login_https burst=5 nodelay` (429 over limit), `client_max_body_size 50m` |
 | dockge | `127.0.0.1:<port>` | container listens on <port>, published on <port> |
 | ntfy | `127.0.0.1:<port>` | web UI on, `NTFY_AUTH_DEFAULT_ACCESS=read-only` |
-| <private-service> | `127.0.0.1:<port>` | container listens on 80, published on <port> |
 | pufferpanel | `127.0.0.1:<port>` | panel UI; panel config binds `0.0.0.0:<port>` (UFW-blocked) |
 | jellyfin | `<lan-ip>:<port>` | wake-on-demand socket, **not** loopback; can 502 on cold start |
 | dispatcharr | `127.0.0.1:<port>` | |
@@ -60,7 +56,6 @@ All eleven subdomains were verified healthy through nginx on 2026-11-28.
 
 **Firewall posture.** `ufw status numbered` is authoritative. Summary: allow 80/tcp, 443/tcp, <port>/tcp, <port>/tcp, <port>/udp, 22/tcp (rate-limited), everything on `tailscale0`, everything from `<lan-subnet>`, Minecraft <port> tcp+udp. `<port>/tcp` is allowed from `<lan-subnet>` and explicitly denied elsewhere. <port> and <port> have deny-before-allow tail entries, so read the numbered list rather than guessing.
 
-**Not reachable from the internet (by design):** Prometheus 9090, node_exporter 9100, cAdvisor <port>, blackbox 9115, VictoriaMetrics 8428, Gluetun <port>, torr-bridge 8097, mc-monitor 9150, pufferpanel <port>/<port> direct, dispatcharr <port> direct, aiostreams <port> direct, sfr-exporter <port>, speedtest <port>, CrowdSec <port>/<port>, Jupyter <port>, Grafana <port>, ntfy <port>, <private-service> <port>, <private-service> <port>, Dockge <port>. Verify with `curl -6` against the public IPv6, not against the LAN.
 
 **Legacy high-port blocks** were retired 2026-11-28: symlinks removed, config files kept unlinked in `sites-available/` and `/etc/nginx/legacy-disabled/`, matching UFW allows removed. Do not relink them.
 
@@ -74,7 +69,6 @@ All eleven subdomains were verified healthy through nginx on 2026-11-28.
 
 | Service | Kind | Stack dir / unit |
 |---|---|---|
-| <private-service> Budget | Docker | `/home/marceau/docker/<private-service>/docker-compose.yml` |
 | Dockge | Docker | `/home/marceau/docker/dockge/compose.yml` |
 | monitoring (Prometheus, cAdvisor, blackbox, speedtest, mc-monitor, node-exporter, sfr-exporter) | Docker | `/home/marceau/docker/monitoring/compose.yml` |
 | sfr-monitoring | Docker | `/home/marceau/docker/sfr-monitoring/compose.yml` |
@@ -84,7 +78,6 @@ All eleven subdomains were verified healthy through nginx on 2026-11-28.
 | aiostreams, dispatcharr | Docker | `/home/marceau/minecraft/aiostreams-local/`, `/home/marceau/minecraft/dispatcharr/` |
 | Gluetun, torrserver, torr-bridge, Jellyfin config/data | Docker + host | `/home/marceau/media-stack/` |
 | Minecraft (wireguard/lazy stack) | Docker + host | `/home/marceau/minecraft/gluten_and_torserver/`, `.../lazytainer/`, `.../fabric/`, `.../servers/` |
-| <private-service> | Docker | `/home/marceau/<private-service>/compose.yml` |
 | Minecraft wake-on-join proxy | systemd | `mcproxy.service` -> `/home/marceau/minecraft/mcproxy.py` |
 | Jellyfin | systemd | `jellyfin.service` + `jellyfin-lan.*` + `jellyfin-proxy.*` |
 | JupyterLab | systemd | `jupyter.service`, token from `/etc/jupyter/jupyter.env` -> `/etc/jupyter/token` (root:marceau 0640) |
@@ -95,7 +88,6 @@ All eleven subdomains were verified healthy through nginx on 2026-11-28.
 | Plex | systemd | `plexmediaserver.service` active; no longer auto-updatable |
 | LobeChat | Docker, stopped | `/home/marceau/lobechat/docker-compose.yml`, `restart=no`, port <port> closed |
 
-**Stack convention:** always read the `compose.yaml` in the stack directory, never reconstruct a container from `docker run`. Dockge has `DOCKGE_STACKS_DIR=/home/marceau/minecraft`, so only stacks under `~/minecraft` (ntfy, aiostreams, dispatcharr, victoriametrics, fabric, lazytainer, gluten_and_torserver, servers) are Dockge-managed. The stacks under `~/docker` (<private-service>, dockge, monitoring, sfr-monitoring, weekly_report, freeiptv-refresher) and `~/<private-service>` are plain `docker compose` invoked from their directory. Do not edit compose files in place without a copy.
 
 **Minecraft proxy:** `mcproxy.service` runs as `marceau`, `Restart=always`, and listens on <port> tcp+udp (both stacks publish; python3 holds the v6 sockets). It wakes the backend on join. `*.mc.marceaub.lat` resolves to the same public IPv6.
 
@@ -105,7 +97,6 @@ All eleven subdomains were verified healthy through nginx on 2026-11-28.
 
 - Cert renewal: `/etc/letsencrypt/renewal/`, `authenticator = webroot`, `webroot_path = /var/www/letsencrypt`. Never switch back to standalone while nginx runs.
 - Pre-migration backup: `~/backups/nginx-backup-20261128-210924` (mode 700, contains private keys). Also `etc-nginx.tar.gz`, `etc-letsencrypt.tar.gz`, `grafana.ini`, `network.xml`, and the three edited compose files plus `.pre-edit` copies, and `SHA256SUMS`. Verified previously with `tar -tzf` and `diff -rq`; re-verify before trusting it.
-- <private-service> daily SQLite copies: `~/backups/vw-YYYY-MM-DD.sqlite3` (produced by `~/vw-backup.sh`). Keep at least the newest before touching <private-service>.
 - Grafana: tarballs and single-file copies in `/var/backups/grafana/` (root-only, 700).
 
 ## 7. Grafana specifics

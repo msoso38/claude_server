@@ -17,3 +17,4 @@ __pycache__/
 /nginx-subdomain-migration.md
 /personal-computer/hosts-entries.txt
 /personal-computer/service-map.html
+tools/.probe

@@ -50,6 +50,10 @@ REDACTABLE = {
 # Universally meaningful ports: never redacted.
 SAFE_PORTS = {22, 80, 443}
 
+# Services kept off the public twins entirely, by node id or vhost label. Their entries
+# are removed from the JSON twin and their URLs from the generated pages.
+PRIVATE_SERVICES = {"<private-service>", "<private-service>", "<private-service>", "<private-service>"}
+
 # Patterns that identify an address in text. Used by --check and --scan-history.
 LEAK_PATTERNS = [
     r"\b192\.168\.\d{1,3}\.\d{1,3}\b",
@@ -162,6 +166,19 @@ def redact_json(value, inventory: dict, counter: list[int] | None = None):
     return value
 
 
+def strip_private_services(text: str) -> tuple[str, int]:
+    """Drop line entries and URLs that name a private service."""
+    removed = 0
+    kept = []
+    for line in text.splitlines(keepends=True):
+        lowered = line.lower()
+        if any(name in lowered for name in PRIVATE_SERVICES):
+            removed += 1
+            continue
+        kept.append(line)
+    return "".join(kept), removed
+
+
 def scrub_secrets(text: str) -> str:
     for pattern in SECRET_PATTERNS:
         text = re.sub(pattern, "<redacted-secret>", text, flags=re.IGNORECASE)
@@ -257,11 +274,23 @@ def write_twins() -> int:
         if twin_rel.endswith(".json"):
             counter = [0]
             data = redact_json(json.loads(original), inventory, counter)
+            data["nodes"] = [
+                n for n in data.get("nodes", [])
+                if n.get("id") not in PRIVATE_SERVICES
+                and n.get("label", "").split(".")[0] not in PRIVATE_SERVICES
+            ]
+            kept_ids = {n.get("id") for n in data["nodes"]}
+            data["edges"] = [
+                e for e in data.get("edges", [])
+                if e.get("from") in kept_ids and e.get("to") in kept_ids
+            ]
             data.setdefault("meta", {})["redacted"] = True
             twin.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             count = counter[0]
         else:
             text, count = redact(original, inventory)
+            text, removed = strip_private_services(text)
+            count += removed
             if twin_rel.endswith(".md"):
                 header = (
                     "<!-- Public twin: addresses and ports redacted. "

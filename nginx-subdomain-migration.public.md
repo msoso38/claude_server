@@ -9,10 +9,8 @@ unknown hosts are dropped. Legacy high-port blocks are **still enabled** pending
 
 | Host | Backend | Status |
 |---|---|---|
-| <private-service>.marceaub.lat | 127.0.0.1:<port> | 200 |
 | dockge.marceaub.lat | 127.0.0.1:<port> | 200 |
 | ntfy.marceaub.lat | 127.0.0.1:<port> | 404 on `/` (by design, `NTFY_WEB_ROOT=disable`); `/v1/health` = healthy |
-| <private-service>.marceaub.lat | 127.0.0.1:<port> | 200 |
 | pufferpanel.marceaub.lat | 127.0.0.1:<port> | 200 |
 | jellyfin.marceaub.lat | <lan-ip>:<port> (wake socket) | 302 -> `web/` |
 | dispatcharr.marceaub.lat | 127.0.0.1:<port> | 200 |
@@ -37,7 +35,6 @@ trees before any change. Baseline `nginx -t` passed.
   `ssl_protocols TLSv1.2 TLSv1.3` (TLS 1.0/1.1 dropped).
 - New snippets: `proxy-xff.conf`, `proxy-websocket.conf`, `acme-webroot.conf`.
 - New http-level file: `conf.d/00-upgrade-map.conf` (`$connection_upgrade`),
-  `conf.d/10-<private-service>-limits.conf` (zone `<private-service>_login_https`).
 - `00-default.conf`: `444` on 80, `ssl_reject_handshake` on 443 for unknown names.
 - One vhost pair (80 redirect + 443 proxy) per host, symlinked from `sites-available`.
 - `/var/www/letsencrypt/.well-known/acme-challenge` created as the renewal webroot.
@@ -54,7 +51,6 @@ staging dry-run through Cloudflare's proxy.
 | File | Value now | Applied by |
 |---|---|---|
 | `/etc/grafana/grafana.ini` | `protocol = http`, `domain`/`root_url` = grafana.marceaub.lat | `systemctl restart grafana-server` |
-| `/home/marceau/<private-service>/compose.yml` | `DOMAIN: https://<private-service>.marceaub.lat` | `docker compose up -d <private-service>` |
 | `/home/marceau/minecraft/ntfy/compose.yaml` | `NTFY_BASE_URL=https://ntfy.marceaub.lat` | `docker compose up -d ntfy` |
 | `/home/marceau/minecraft/aiostreams-local/compose.yaml` | `BASE_URL=https://aiostreams.marceaub.lat` | `docker compose up -d aiostreams` |
 | `/etc/jellyfin/network.xml` | `KnownProxies` = 127.0.0.1, <lan-ip> | `systemctl restart jellyfin.service` |
@@ -63,8 +59,6 @@ Verified live: `DOMAIN`, `NTFY_BASE_URL`, `BASE_URL` present in the running cont
 
 ## Legacy retirement (2026-11-28)
 
-- Symlinks removed for `<private-service>`, `dockge`, `ntfy`, `pufferpanel.conf`; the legacy
-  `conf.d/<private-service>.conf` moved to `/etc/nginx/legacy-disabled/`. Source files remain in
   `sites-available/`, unlinked, for rollback. All high-port listeners are gone.
 - UFW allows removed for <port>, <port>, <port>, <port>, <port>, <port>, <port>, <port>, <port>, <port>,
   <port>, <port>, 8097, <port>. Verified blocked from the public IPv6 address.
@@ -111,7 +105,6 @@ Verified live: `DOMAIN`, `NTFY_BASE_URL`, `BASE_URL` present in the running cont
 
 ## Service inventory after migration
 
-Proxied (11): <private-service>, dockge, ntfy, <private-service>, pufferpanel, jellyfin, dispatcharr,
 aiostreams, grafana, jupyterlab, server.marceaub.lat (dashboard placeholder).
 
 | Left over | Port | Exposure | Verdict |
@@ -136,4 +129,3 @@ including metrics and the Gluetun control API. Public IPv6 is blocked for all of
 2. Build the dashboard on `server.marceaub.lat` (currently placeholder text).
 3. Jellyfin cold start after 15 min idle can take ~9 s; the first request may 502.
    Consider raising `proxy_read_timeout` on that vhost or disabling `--exit-idle-time`.
-4. Confirm <private-service>/<private-service>/Dockge logins from a real client on mobile data.

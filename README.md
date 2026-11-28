@@ -28,13 +28,11 @@ flowchart LR
     CF --> NG[🛡️ nginx :<port>/:<port><br/>TLS · HSTS · UFW · CrowdSec]
     L(💻 LAN) --> NG
     T(🔒 Tailscale) --> NG
-    NG --> S1[🔑 <private-service>]
-    NG --> S2[🎬 Jellyfin]
-    NG --> S3[📊 Grafana]
-    NG --> S4[💰 <private-service> Budget]
-    NG --> S5[🔔 ntfy]
-    NG --> S6[🧪 JupyterLab]
-    S3 -.scrape.-> P[📈 Prometheus]
+    NG --> S1[🎬 Jellyfin]
+    NG --> S2[📊 Grafana]
+    NG --> S3[🔔 ntfy]
+    NG --> S4[🧪 JupyterLab]
+    S2 -.scrape.-> P[📈 Prometheus]
 ```
 
 Native IPv6 ingress, Tailscale for private access, nginx as the only public door.
@@ -44,10 +42,8 @@ No public IPv4 exists, so port-forwarding is never the answer.
 
 | | Host | Backend |
 |---|---|---|
-| 🔑 | [<private-service>](https://<private-service>.marceaub.lat) | loopback |
 | 🎬 | [jellyfin](https://jellyfin.marceaub.lat) | LAN, wake-on-demand |
 | 📊 | [grafana](https://grafana.marceaub.lat) | loopback |
-| 💰 | [<private-service>](https://<private-service>.marceaub.lat) | loopback, rate-limited login |
 | 🔔 | [ntfy](https://ntfy.marceaub.lat) | loopback, read-only default |
 | 🧪 | [jupyterlab](https://jupyterlab.marceaub.lat) | loopback |
 | 🐳 | [dockge](https://dockge.marceaub.lat) | loopback |
@@ -56,6 +52,7 @@ No public IPv4 exists, so port-forwarding is never the answer.
 | 🎞️ | [aiostreams](https://aiostreams.marceaub.lat) | loopback |
 | 🌐 | [server](https://server.marceaub.lat) | static placeholder |
 
+Password and budget services are deliberately absent from this public page.
 Everything else (Prometheus, exporters, VictoriaMetrics, Gluetun, Minecraft) listens
 inside the LAN or a container network and is **not reachable from the internet by design**.
 Each backend is a loopback port; the exact numbers live in the local inventory, not here.

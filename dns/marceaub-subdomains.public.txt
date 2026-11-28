@@ -4,10 +4,8 @@
 ; against the origin over IPv6; the host has no public IPv4 (SFR CGNAT).
 ; Origin IPv6 (EUI-64, enp3s0f1): <public-ipv6>
 
-<private-service>.marceaub.lat.      300 IN AAAA <public-ipv6>
 dockge.marceaub.lat.      300 IN AAAA <public-ipv6>
 ntfy.marceaub.lat.        300 IN AAAA <public-ipv6>
-<private-service>.marceaub.lat. 300 IN AAAA <public-ipv6>
 pufferpanel.marceaub.lat. 300 IN AAAA <public-ipv6>
 jellyfin.marceaub.lat.    300 IN AAAA <public-ipv6>
 dispatcharr.marceaub.lat. 300 IN AAAA <public-ipv6>

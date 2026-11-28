@@ -5,7 +5,6 @@
 # Only use this on a machine that normally sits on the home LAN. If the machine
 # leaves the LAN these names stop resolving to anything.
 #
-<lan-ip>    <private-service>.marceaub.lat
 <lan-ip>    aiostreams.marceaub.lat
 <lan-ip>    dispatcharr.marceaub.lat
 <lan-ip>    dockge.marceaub.lat
@@ -15,4 +14,3 @@
 <lan-ip>    ntfy.marceaub.lat
 <lan-ip>    pufferpanel.marceaub.lat
 <lan-ip>    server.marceaub.lat
-<lan-ip>    <private-service>.marceaub.lat
