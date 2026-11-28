@@ -15,7 +15,13 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 APPLY=${1:-}
-FILTER='git ls-files -z | xargs -0 python3 -I tools/redact-public.py --stdin'
+
+# The filter runs inside each old commit's tree, where tools/redact-public.py may not
+# exist yet, so copy the current script to a temp dir outside the work tree.
+REDACTOR=$(mktemp -d)/redact-public.py
+cp tools/redact-public.py "$REDACTOR"
+trap 'rm -rf "$(dirname "$REDACTOR")"' EXIT
+FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --stdin"
 
 if [ -n "$(git status --porcelain)" ]; then
   echo "Working tree is not clean. Commit or stash first." >&2
