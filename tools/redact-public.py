@@ -88,6 +88,15 @@ LEAK_PATTERNS = [
     r"\.ts\.net\b",
 ]
 
+# Obvious credential shapes, used by --scan-history and --stdin.
+SECRET_PATTERNS = [
+    r"(?i)(api[_-]?key|secret[_-]?key|token|password|passwd)\s*[:=]\s*['\"]?[^\s'\"]{12,}",
+    r"AKIA[0-9A-Z]{16}",
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    r"gh[pousr]_[0-9A-Za-z]{36,}",
+    r"xox[baprs]-[0-9A-Za-z-]{10,}",
+]
+
 
 def backend_ports() -> list[int]:
     """Ports published by services in the inventory, discovered at runtime."""
@@ -119,6 +128,10 @@ def redact(text: str) -> tuple[str, int]:
     text, n = re.subn(r"\b2a04:[0-9a-fA-F:]{6,}\b", "<public-ipv6>", text)
     count += n
 
+    text, n = re.subn(r"\b(?:home\.tail[a-z0-9]+\.ts\.net|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})\b",
+                      "<tailscale>", text)
+    count += n
+
     # A port attached to an address or wildcard: 127.0.0.1:<port>, *:<port>, <lan-ip>:<port>.
     text, n = re.subn(r"(?<=[:<>/])\d{2,5}(?!\d)(?!\.\d)", "<port>", text)
     count += n
@@ -135,6 +148,22 @@ def redact(text: str) -> tuple[str, int]:
         text, n = re.subn(rf"(?<![\w.:<]){port}(?![\w><])", "<port>", text)
         count += n
     return text, count
+
+
+def scan_history() -> int:
+    """Print every commit that adds or removes an address or an obvious credential."""
+    pattern = "|".join(LEAK_PATTERNS + SECRET_PATTERNS)
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "log", "--all", "-G" + pattern, "--format=%h %s"],
+        capture_output=True, text=True, check=False,
+    )
+    lines = [line for line in out.stdout.splitlines() if line]
+    if lines:
+        print("\n".join(lines))
+        print(f"\n{len(lines)} commit(s) contain addresses or credential-shaped text.")
+        return 1
+    print("History is clean.")
+    return 0
 
 
 def tracked_files() -> list[str]:
@@ -167,8 +196,13 @@ def check() -> int:
 
 def main(argv: list[str]) -> int:
     if "--stdin" in argv:
-        sys.stdout.write(redact(sys.stdin.read())[0])
+        text, _ = redact(sys.stdin.read())
+        for pattern in SECRET_PATTERNS:
+            text = re.sub(pattern, "<redacted-secret>", text)
+        sys.stdout.write(text)
         return 0
+    if "--scan-history" in argv:
+        return scan_history()
     if "--check" in argv:
         return check()
 
