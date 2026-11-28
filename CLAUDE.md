@@ -13,6 +13,9 @@
 - **Authorization** You can execute sudo command but you will need my aprobation, if you can use another method
 - **Sensible Data** Never change any sensible data, or else ask for my permission and back it up, verify if the backup is ok too
 
+# Writing style for instruction files
+- **Text only** `CLAUDE.md` and `host-CLAUDE.md` are loaded into context every session: keep them plain Markdown, no emoji, badges, HTML, Mermaid or decorative tables. Icons, visuals and callouts belong in `README.md` files only.
+
 # Maps and inventory (keep them current)
 - **Source of truth** `infra/inventory.json` lists every public host, its backend, every internal service and every dependency edge (scrape target, datasource, compose network, etc.).
 - **Update first** Any change to a domain, vhost, backend port, firewall exposure or service dependency must be added to `infra/inventory.json` (and bump `meta.updated`) **before** regenerating.

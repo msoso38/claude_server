@@ -1,132 +1,117 @@
-# claude_server
+<div align="center">
 
-Documentation, topology and tooling for a self-hosted home lab built on an old laptop.
-This repo is the working memory of an AI sysadmin: the server itself is remote, and
-everything known about it lives here in version control.
+# 🏠 claude_server
 
-> **Status:** documentation and tooling only. No server secrets, keys or `.env` files
-> belong in this repo. See [Security notes](#security-notes) before adding anything.
+**The brain of a home lab running on an old laptop.**
+Topology, contracts and tooling, versioned. The server is remote; everything known about it lives here.
 
-## What this is
+![OS](https://img.shields.io/badge/OS-Ubuntu_24.04.5_LTS-E95420?logo=ubuntu&logoColor=white)
+![proxy](https://img.shields.io/badge/edge-nginx-009639?logo=nginx&logoColor=white)
+![dns](https://img.shields.io/badge/DNS-Cloudflare_AAAA-F38020?logo=cloudflare&logoColor=white)
+![vpn](https://img.shields.io/badge/private-Tailscale-242938?logo=tailscale&logoColor=white)
+![stacks](https://img.shields.io/badge/workloads-Docker-2496ED?logo=docker&logoColor=white)
+![doc](https://img.shields.io/badge/IPv4-none,_CGNAT-lightgrey)
 
-The host (`home`, `marceaub.lat`) runs Ubuntu 24.04 LTS behind SFR CGNAT with **no public
-IPv4**. Public access is native **IPv6** only, fronted by Cloudflare (DNS-only AAAA
-records); private access is **Tailscale**. On top of that sit nginx, a dozen Docker stacks
-and a handful of systemd services: <private-service>, Jellyfin, Grafana, <private-service> Budget, ntfy,
-JupyterLab, PufferPanel, Dispatcharr and AiOStreams, plus a Prometheus/Grafana monitoring
-path and a wake-on-join Minecraft proxy.
+</div>
 
-Two files describe that world:
+> [!WARNING]
+> Documentation and tooling only. No secrets, keys or `.env` files in this repo.
+> See [Security](#-security).
 
-| File | Role |
+---
+
+## 🗺️ The shape of it
+
+```mermaid
+flowchart LR
+    I((🌍 Internet<br/>IPv6 only)) -->|AAAA| CF[☁️ Cloudflare DNS]
+    CF --> NG[🛡️ nginx :<port>/:<port><br/>TLS · HSTS · UFW · CrowdSec]
+    L(💻 LAN) --> NG
+    T(🔒 Tailscale) --> NG
+    NG --> S1[🔑 <private-service>]
+    NG --> S2[🎬 Jellyfin]
+    NG --> S3[📊 Grafana]
+    NG --> S4[💰 <private-service> Budget]
+    NG --> S5[🔔 ntfy]
+    NG --> S6[🧪 JupyterLab]
+    S3 -.scrape.-> P[📈 Prometheus]
+```
+
+Native IPv6 ingress, Tailscale for private access, nginx as the only public door.
+No public IPv4 exists, so port-forwarding is never the answer.
+
+## 🚦 Service surface
+
+| | Host | Backend |
+|---|---|---|
+| 🔑 | [<private-service>](https://<private-service>.marceaub.lat) | `127.0.0.1:<port>` |
+| 🎬 | [jellyfin](https://jellyfin.marceaub.lat) | `<lan-ip>:<port>` (wake-on-demand) |
+| 📊 | [grafana](https://grafana.marceaub.lat) | `127.0.0.1:<port>` |
+| 💰 | [<private-service>](https://<private-service>.marceaub.lat) | `127.0.0.1:<port>` (rate-limited login) |
+| 🔔 | [ntfy](https://ntfy.marceaub.lat) | `127.0.0.1:<port>` (read-only default) |
+| 🧪 | [jupyterlab](https://jupyterlab.marceaub.lat) | `127.0.0.1:<port>` |
+| 🐳 | [dockge](https://dockge.marceaub.lat) | `127.0.0.1:<port>` |
+| 🎮 | [pufferpanel](https://pufferpanel.marceaub.lat) | `127.0.0.1:<port>` |
+| 📺 | [dispatcharr](https://dispatcharr.marceaub.lat) | `127.0.0.1:<port>` |
+| 🎞️ | [aiostreams](https://aiostreams.marceaub.lat) | `127.0.0.1:<port>` |
+| 🌐 | [server](https://server.marceaub.lat) | static placeholder |
+
+Everything else (Prometheus, exporters, VictoriaMetrics, Gluetun, Minecraft) listens
+inside the LAN or a container network and is **not reachable from the internet by design**.
+
+## 📂 Layout
+
+| Path | What |
 |---|---|
-| `host-CLAUDE.md` | Operating contract for the host. Canonical copy of `~/CLAUDE.md` on the server: constraints, firewall posture, service map, open issues. |
-| `infra/inventory.json` | Machine-readable source of truth: every public host, backend port, internal service and dependency edge. |
+| 📜 `host-CLAUDE.md` | The operating contract. Canonical copy of `~/CLAUDE.md` on the host |
+| 🧭 `infra/inventory.json` | Source of truth: nodes, edges, meta |
+| ⚙️ `tools/generate-maps.py` | Inventory → hosts file + interactive map |
+| 🌍 `dns/marceaub-subdomains.txt` | Cloudflare BIND import (AAAA) |
+| 🧾 `nginx-subdomain-migration.md` | 2026-11-28 migration record |
+| 🖥️ `personal-computer/` | Generated map + Windows hosts overrides |
 
-Everything else is either generated from the inventory or a dated record of a migration.
+## ✨ Interactive service map
 
-## Repository layout
+`personal-computer/service-map.html` is one self-contained file. No CDN, no install.
 
-```
-.
-├── CLAUDE.md                        # Instructions for Claude Code working in this repo
-├── host-CLAUDE.md                   # Canonical copy of the server's ~/CLAUDE.md
-├── infra/
-│   └── inventory.json               # Source of truth: nodes + edges + meta
-├── tools/
-│   └── generate-maps.py             # Inventory -> hosts entries + interactive map
-├── dns/
-│   └── marceaub-subdomains.txt      # Cloudflare BIND import snippet (AAAA records)
-├── nginx-subdomain-migration.md     # 2026-11-28 migration record: high ports -> HTTPS subdomains
-└── personal-computer/
-    ├── README.md                    # How to use the generated files on a desktop
-    ├── hosts-entries.txt            # GENERATED - LAN overrides for a Windows hosts file
-    └── service-map.html             # GENERATED - self-contained interactive service map
-```
+`hover` connections · `click` details · `search` anything · `drag/wheel` pan and zoom
 
-## The inventory
-
-`infra/inventory.json` has three top-level keys: `meta` (domain, server, LAN IP, public
-IPv6, last-updated date) and two lists:
-
-- **`nodes`** - `id`, `label`, `group`, `kind`, and optionally `backend`, `url`, `details`.
-  Groups are `clients`, `proxy`, `public`, `internal`; they become the columns in the map.
-- **`edges`** - `from` / `to` node ids plus a `label`, describing scrape targets,
-  datasources, compose networks and request paths.
-
-Change the inventory **first**, bump `meta.updated`, then regenerate.
-
-## Regenerating the maps
+## ⚡ Quick start
 
 ```bash
-python3 -I tools/generate-maps.py
+tailscale status              # if home is missing: sudo tailscale up
+ssh home                      # key auth, passwordless sudo
+cat ~/CLAUDE.md               # read the contract first
+
+python3 -I tools/generate-maps.py   # rebuild map + hosts entries
 ```
 
-This rewrites `personal-computer/hosts-entries.txt` and
-`personal-computer/service-map.html` and prints node/edge/host counts. It needs only the
-Python standard library. The generated files are committed, so a fresh clone has a working
-map without running anything; treat them as build output and never hand-edit them.
+Full map: see [Hosts overrides](personal-computer/README.md) for the Windows side.
 
-After regenerating, check that the changed node appears with its edges, that the counts
-moved as expected, and that the hosts file lists the right names.
+## 📏 Rules of the house
 
-## Service map
+1. 🛡️ **Tailscale first**, always.
+2. 👀 **Read before touching**: `journalctl`, `docker logs`, `ss -tulpn`.
+3. 🙋 **Ask before `sudo`** or anything destructive; back up, then verify the backup.
+4. ✅ **Validate**: `nginx -t`, `docker compose config`, then prove it answers.
+5. 🧭 **Inventory first**, regenerate second, commit third.
 
-`personal-computer/service-map.html` is a single self-contained file: no CDN, no network,
-no install. Open it with a double-click.
+## 🔄 Adding a service
 
-- Hover a node to highlight its connections.
-- Click a node for its group, backend, notes and a link.
-- Search filters by host, port or description.
-- Group buttons toggle clients / proxy / public / internal.
-- Drag to pan, wheel to zoom, reset view restores the framing.
+```bash
+# 1. edit infra/inventory.json, bump meta.updated
+python3 -I tools/generate-maps.py                      # 2. regenerate
+ssh home "tee ~/CLAUDE.md > /dev/null" < host-CLAUDE.md # 3. push contract
+git commit -am "service: …"                             # 4. commit
+```
 
-## Hosts overrides
+Generated files are build output. Never hand-edit them.
 
-`personal-computer/hosts-entries.txt` points each `*.marceaub.lat` name at the LAN address
-so a machine on the home network talks to the server over the LAN instead of the public
-IPv6 path. On Windows, append the lines to
-`C:\Windows\System32\drivers\etc\hosts` as Administrator, then run `ipconfig /flushdns`.
+<details>
+<summary>🤖 <b>Auto-sync on session end</b> (hook setup)</summary>
 
-Use it only on a machine that normally sits on that LAN. Off the network the names point
-at nothing; remove the lines before travelling. TLS still validates, because the
-certificates cover those names.
-
-## Working with the server
-
-The contract is `host-CLAUDE.md`. The short version:
-
-1. **Tailscale first.** `tailscale status`; if the host is not listed, `sudo tailscale up`.
-2. **Reach it** with `ssh home` (user `marceau`, key auth, passwordless sudo).
-3. **Read before touching.** Diagnose with `journalctl`, `docker logs`, `ss -tulpn`,
-   `systemctl status` before proposing edits.
-4. **Ask before `sudo` or destructive work**, back up and verify the backup first.
-5. **Validate every change**: `sudo nginx -t` before reloads, `docker compose config`
-   before stack restarts, and prove the service answers afterwards.
-
-No public IPv4 exists. Do not propose router port-forwarding; IPv6 and Tailscale are the
-only ingress paths.
-
-## Adding or changing a service
-
-1. Edit `infra/inventory.json` (node and any edges), bump `meta.updated`.
-2. Run `python3 -I tools/generate-maps.py`.
-3. Update `host-CLAUDE.md`, and push it to the host:
-   `ssh home "tee ~/CLAUDE.md > /dev/null" < host-CLAUDE.md`
-4. Update `dns/marceaub-subdomains.txt` if a name was added, and
-   `nginx-subdomain-migration.md` if exposure or firewall posture changed.
-5. Commit.
-
-## Automatic sync on session end
-
-`tools/sync-on-exit.sh` commits and pushes any changes when a Claude Code session in this
-repo ends. It stages everything, commits with a timestamped message and pushes to
-`origin main`; if there is nothing to commit or the push fails, it says so in the log and
-leaves the working tree untouched. It skips sessions whose working directory is outside the
-repo, aborts if an obvious secret is staged, and never force-pushes.
-
-The script is inert until it is registered as a `SessionEnd` hook. Add this to
-`.claude/settings.json` (project scope, shared) to activate it:
+`tools/sync-on-exit.sh` commits and pushes when a Claude Code session ends inside this
+repo. Inert until registered as a `SessionEnd` hook in `.claude/settings.json`:
 
 ```json
 {
@@ -147,21 +132,14 @@ The script is inert until it is registered as a `SessionEnd` hook. Add this to
 }
 ```
 
-- Log: `~/.claude/sync-on-exit.log`
-- Test it: `echo '{"cwd":"'$PWD'","reason":"other"}' | ./tools/sync-on-exit.sh`
-- Disable: remove the `SessionEnd` entry again
+Log: `~/.claude/sync-on-exit.log` · Test: `echo '{"cwd":"'$PWD'","reason":"other"}' | ./tools/sync-on-exit.sh`
 
-This is convenience, not a backup: it only runs when a session ends inside this repo, and
-it never force-pushes or rewrites history.
+Convenience, not backup. Never force-pushes, never rewrites history.
+</details>
 
-## Security notes
+## 🔐 Security
 
-The workstation IPs, LAN address and public IPv6 appear throughout these docs, and the
-repository is currently **public**. That is not a credential leak, but it does publish your
-home network's addressing, which is a choice worth making deliberately: a private repo is
-the safer default for a document set that describes your firewall posture.
-
-Before committing anything new, confirm it contains no `.env` files, tokens, private keys,
-database dumps or password material. `.gitignore` already excludes `.env`, `.env.*`,
-`*.local.json`, logs, backups and Claude local state. A secret that reaches git history
-needs rotation, not just deletion.
+The repo is currently **public** and these docs contain the LAN address, public IPv6 and
+firewall posture. Not a credential leak, but a deliberate choice to reconsider: a private
+repo is the safer default. `.gitignore` already blocks `.env*`, `*.local.json`, logs,
+backups and local Claude state. A secret that lands in git history needs rotation.
