@@ -57,6 +57,13 @@ trap 'rm -rf "$(dirname "$REDACTOR")"' EXIT
 cp tools/redact-public.py "$REDACTOR"
 FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place"
 
+# Remember the real remote tip before the rewrite: filter-branch also rewrites the
+# remote-tracking ref, which would make a plain --force-with-lease meaningless.
+REMOTE_TIP=$(git rev-parse --verify refs/remotes/origin/main 2>/dev/null || true)
+
+# Clear backups from a previous attempt, or filter-branch refuses to start.
+git for-each-ref --format='delete %(refname)' refs/original/ 2>/dev/null | git update-ref --stdin || true
+
 # The filter runs inside each old commit's tree, where tools/redact-public.py does not
 # exist yet, so it uses the copy above.
 FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --tree-filter "$FILTER" -- --all
@@ -71,4 +78,8 @@ echo "Clean. Force-pushing with lease."
 git for-each-ref --format='delete %(refname)' refs/original/ | git update-ref --stdin
 git reflog expire --expire=now --all
 git gc --prune=now --aggressive
-git push --force-with-lease origin main
+if [ -n "$REMOTE_TIP" ]; then
+  git push --force-with-lease="main:$REMOTE_TIP" origin main
+else
+  git push --force origin main
+fi
