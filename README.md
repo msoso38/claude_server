@@ -119,14 +119,37 @@ only ingress paths.
 
 ## Automatic sync on session end
 
-A `SessionEnd` hook in `.claude/settings.json` commits and pushes any changes when a Claude
-Code session in this repo ends. It stages everything, commits with a timestamped message
-and pushes to `origin main`; if there is nothing to commit or the push fails, it says so in
-the log and leaves the working tree untouched.
+`tools/sync-on-exit.sh` commits and pushes any changes when a Claude Code session in this
+repo ends. It stages everything, commits with a timestamped message and pushes to
+`origin main`; if there is nothing to commit or the push fails, it says so in the log and
+leaves the working tree untouched. It skips sessions whose working directory is outside the
+repo, aborts if an obvious secret is staged, and never force-pushes.
 
-- Script: `.claude/hooks/sync-on-exit.sh`
+The script is inert until it is registered as a `SessionEnd` hook. Add this to
+`.claude/settings.json` (project scope, shared) to activate it:
+
+```json
+{
+  "hooks": {
+    "SessionEnd": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/tools/sync-on-exit.sh",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 - Log: `~/.claude/sync-on-exit.log`
-- Disable: remove the `SessionEnd` entry from `.claude/settings.json`
+- Test it: `echo '{"cwd":"'$PWD'","reason":"other"}' | ./tools/sync-on-exit.sh`
+- Disable: remove the `SessionEnd` entry again
 
 This is convenience, not a backup: it only runs when a session ends inside this repo, and
 it never force-pushes or rewrites history.
