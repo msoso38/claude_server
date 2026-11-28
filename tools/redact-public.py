@@ -284,6 +284,8 @@ def write_twins() -> int:
                 e for e in data.get("edges", [])
                 if e.get("from") in kept_ids and e.get("to") in kept_ids
             ]
+            for internal in ("retired_ports", "message_replacements"):
+                data.get("meta", {}).pop(internal, None)
             data.setdefault("meta", {})["redacted"] = True
             twin.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             count = counter[0]
