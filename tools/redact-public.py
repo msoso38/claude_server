@@ -57,8 +57,9 @@ def exact_map() -> dict[str, str]:
         return mapping
     lan = str(meta.get("lan_ip", ""))
     if lan.count(".") == 3:
-        mapping[f"{lan}/24"] = "<lan-subnet>"
-        mapping[lan.rsplit(".", 1)[0] + ".1"] = "<gateway>"
+        base = lan.rsplit(".", 1)[0]
+        mapping[f"{base}.0/24"] = "<lan-subnet>"
+        mapping[f"{base}.1"] = "<gateway>"
         mapping[lan] = "<lan-ip>"
     tailscale = str(meta.get("tailscale_name", ""))
     if tailscale:
@@ -133,7 +134,7 @@ def redact(text: str) -> tuple[str, int]:
     count += n
 
     # A port attached to an address or wildcard: 127.0.0.1:<port>, *:<port>, <lan-ip>:<port>.
-    text, n = re.subn(r"(?<=[:<>/])\d{2,5}(?!\d)(?!\.\d)", "<port>", text)
+    text, n = re.subn(r"(?<=[:<>])\d{2,5}(?!\d)(?!\.\d)", "<port>", text)
     count += n
     # A port written as :<port> in running prose.
     text, n = re.subn(r"(?<![\w.]):\d{2,5}(?!\d)(?!\.\d)", ":<port>", text)

@@ -36,8 +36,8 @@ trees before any change. Baseline `nginx -t` passed.
 - `/etc/nginx/nginx.conf`: `server_tokens off`, `server_names_hash_bucket_size 64`,
   `ssl_protocols TLSv1.2 TLSv1.3` (TLS 1.0/1.1 dropped).
 - New snippets: `proxy-xff.conf`, `proxy-websocket.conf`, `acme-webroot.conf`.
-- New http-level file: `conf.d/<port>-upgrade-map.conf` (`$connection_upgrade`),
-  `conf.d/<port>-<private-service>-limits.conf` (zone `<private-service>_login_https`).
+- New http-level file: `conf.d/00-upgrade-map.conf` (`$connection_upgrade`),
+  `conf.d/10-<private-service>-limits.conf` (zone `<private-service>_login_https`).
 - `00-default.conf`: `444` on 80, `ssl_reject_handshake` on 443 for unknown names.
 - One vhost pair (80 redirect + 443 proxy) per host, symlinked from `sites-available`.
 - `/var/www/letsencrypt/.well-known/acme-challenge` created as the renewal webroot.
@@ -68,16 +68,16 @@ Verified live: `DOMAIN`, `NTFY_BASE_URL`, `BASE_URL` present in the running cont
   `sites-available/`, unlinked, for rollback. All high-port listeners are gone.
 - UFW allows removed for <port>, <port>, <port>, <port>, <port>, <port>, <port>, <port>, <port>, <port>,
   <port>, <port>, <port>, <port>. Verified blocked from the public IPv6 address.
-- Remaining UFW allows: 80/<port>, SSH, Tailscale, all of `<lan-ip>/<port>` (LAN-wide, pre-existing),
+- Remaining UFW allows: 80/443, SSH, Tailscale, all of `<lan-subnet>` (LAN-wide, pre-existing),
   Minecraft <port>, Plex <port>/<port>, Jellyfin <port>.
 - LobeChat stopped and `restart=no`; port <port> closed.
 - Grafana rebound to `127.0.0.1:<port>` (`http_addr`), so only nginx can reach it.
 
 ### LAN / TV access
 
-- Jellyfin: `http://<lan-ip>:<port>` (LAN-only; UFW allows <lan-ip>/<port>, denies the rest).
+- Jellyfin: `http://<lan-ip>:<port>` (LAN-only; UFW allows <lan-subnet>, denies the rest).
 - Jellyfin HTTPS wake socket: `http://<lan-ip>:<port>`.
-- Note: the broad `<lan-ip>/<port>` UFW rule still permits LAN clients to reach backend
+- Note: the broad `<lan-subnet>` UFW rule still permits LAN clients to reach backend
   ports such as <port>, <port>, <port>. That is LAN-only, not internet exposure.
 
 ## ntfy resetup (2026-11-28)
@@ -124,10 +124,10 @@ aiostreams, grafana, jupyterlab, server.marceaub.lat (dashboard placeholder).
 | torr-bridge | <port> | LAN only | internal helper |
 | PufferPanel, dispatcharr, aiostreams direct | <port>/<port>, <port>, <port> | LAN only | proxied already; direct ports unused |
 | LobeChat | <port> | stopped, `restart=no` | closed |
-| SSH, SMB, DNS, Minecraft | 22, 139/<port>, 53, <port> | non-HTTP | keep |
+| SSH, SMB, DNS, Minecraft | 22, 139/445, 53, <port> | non-HTTP | keep |
 | Pi-hole web admin | none | lighttpd inactive | DNS only |
 
-Note: the broad UFW rule `<lan-ip>/<port> allow` means LAN clients can reach every port,
+Note: the broad UFW rule `<lan-subnet> allow` means LAN clients can reach every port,
 including metrics and the Gluetun control API. Public IPv6 is blocked for all of them.
 
 ## Open items

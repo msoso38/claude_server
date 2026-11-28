@@ -27,7 +27,7 @@
     },
     {
       "id": "lan",
-      "label": "LAN <lan-ip>/<port>",
+      "label": "LAN <lan-subnet>",
       "group": "clients",
       "kind": "cloud",
       "details": "UFW allows all ports from the LAN subnet. nginx also listens on the LAN IPv4."
