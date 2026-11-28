@@ -1,42 +1,63 @@
 #!/usr/bin/env bash
-# Remove private addresses and backend ports from every commit, on request only.
+# Remove private addresses and backend ports from every commit. Destructive: it rewrites
+# every commit SHA and force-pushes.
 #
-# This rewrites history. The scrubbed text comes from tools/redact-public.py --stdin,
-# which derives the literal addresses from the local inventory, so nothing sensitive is
-# stored in this script. Run it from the project root on a clean tree:
+# Usage, from the project root, on a clean tree, right after committing everything:
 #
-#   tools/scrub-history.sh            # dry run, prints the rewritten commits
-#   tools/scrub-history.sh --apply    # rewrite and force-push
+#   tools/scrub-history.sh            # rehearse in a scratch clone, print what changes
+#   tools/scrub-history.sh --apply    # rewrite this repository and force-push
 #
-# After rewriting, every commit SHA changes. Anyone who already cloned this repo keeps
-# the old objects until they re-clone, and GitHub keeps unreferenced objects reachable
-# for a while, so ask GitHub support to purge the cache if the old SHAs matter.
+# The dry run clones the repo to a temp directory and rewrites the clone, so this
+# repository is never modified unless you pass --apply.
+#
+# What it strips: LAN and Tailscale addresses, the origin IPv6, and the ports listed in
+# infra/inventory.json (published backends plus meta.retired_ports). It only edits the
+# allowlisted document files in tools/redact-public.py, so scripts and generated files
+# from old commits are untouched unless they carry an address.
+#
+# After --apply, every commit SHA changes. GitHub keeps the old objects reachable for a
+# while and forks keep them forever; ask GitHub support to purge cached views of the old
+# commits if that matters.
 set -euo pipefail
 
-cd "$(git rev-parse --show-toplevel)"
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
 APPLY=${1:-}
-
-# The filter runs inside each old commit's tree, where tools/redact-public.py may not
-# exist yet, so copy the current script to a temp dir outside the work tree.
-REDACTOR=$(mktemp -d)/redact-public.py
-cp tools/redact-public.py "$REDACTOR"
-trap 'rm -rf "$(dirname "$REDACTOR")"' EXIT
-FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place"
 
 if [ -n "$(git status --porcelain)" ]; then
   echo "Working tree is not clean. Commit or stash first." >&2
   exit 1
 fi
 
+# The filter runs inside each old commit's tree, where tools/redact-public.py does not
+# exist yet, so point it at the current script.
+FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place"
+
 if [ "$APPLY" != "--apply" ]; then
-  echo "Dry run over all refs:"
-  FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --tree-filter "$FILTER" -- --all
-  git for-each-ref --format='%(refname) -> %(objectname:short)' refs/heads
+  SCRATCH=$(mktemp -d)/rehearsal
+  trap 'rm -rf "$(dirname "$SCRATCH")"' EXIT
+  git clone -q "$ROOT" "$SCRATCH"
+  REDACTOR=$(mktemp -d)/redact-public.py
+  trap 'rm -rf "$(dirname "$SCRATCH")" "$(dirname "$REDACTOR")"' EXIT
+  cp tools/redact-public.py "$REDACTOR"
+
+  BEFORE=$(git -C "$SCRATCH" log --all --format=%H)
+  ( cd "$SCRATCH" && FILTER_BRANCH_SQUELCH_WARNING=1 \
+      git filter-branch --tree-filter "$FILTER" -- --all ) 2>&1 | tr '\r' '\n' | grep -v '^Rewrite '
+  AFTER=$(git -C "$SCRATCH" log --all --format=%H)
+
   echo
-  echo "Nothing pushed. Re-run with --apply to keep this rewrite and force-push."
-  echo "To undo this dry run: git update-ref -d refs/original/refs/heads/main"
+  echo "Commits whose SHA changed: $(printf '%s\n%s\n' "$BEFORE" "$AFTER" | sort | uniq -u | wc -l)"
+  echo "Remaining leaks:"
+  ( cd "$SCRATCH" && python3 -I tools/redact-public.py --scan-history || true )
+  echo
+  echo "This repository is unchanged. Re-run with --apply to rewrite it and force-push."
   exit 0
 fi
+
+REDACTOR=$(mktemp -d)/redact-public.py
+trap 'rm -rf "$(dirname "$REDACTOR")"' EXIT
+cp tools/redact-public.py "$REDACTOR"
 
 FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --tree-filter "$FILTER" -- --all
 echo
