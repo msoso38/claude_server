@@ -19,6 +19,7 @@ Only the Python standard library is used.
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -73,6 +74,9 @@ SECRET_PATTERNS = [
 
 def inventory_path() -> pathlib.Path:
     """The inventory is gitignored, so the scrub filter must find it from the repo root."""
+    override = os.environ.get("CLAUDE_REDACT_INVENTORY")
+    if override:
+        return pathlib.Path(override)
     if INVENTORY.exists():
         return INVENTORY
     top = subprocess.run(

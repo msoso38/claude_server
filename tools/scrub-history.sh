@@ -38,6 +38,9 @@ if [ "$APPLY" != "--apply" ]; then
   cp tools/redact-public.py "$REDACTOR"
   FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place; git ls-files -z | xargs -0 python3 -I $REDACTOR --names-in-place"
 
+# The inventory is gitignored and absent from a fresh clone, so hand the filter its path.
+export CLAUDE_REDACT_INVENTORY="$ROOT/infra/inventory.json"
+
   BEFORE=$(git -C "$SCRATCH" log --all --format=%H)
   ( cd "$SCRATCH" && FILTER_BRANCH_SQUELCH_WARNING=1 \
       git filter-branch --tree-filter "$FILTER" -- --all ) 2>&1 | tr '\r' '\n' | grep -v '^Rewrite '
@@ -56,6 +59,9 @@ REDACTOR=$(mktemp -d)/redact-public.py
 trap 'rm -rf "$(dirname "$REDACTOR")"' EXIT
 cp tools/redact-public.py "$REDACTOR"
 FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place; git ls-files -z | xargs -0 python3 -I $REDACTOR --names-in-place"
+
+# The inventory is gitignored and absent from a fresh clone, so hand the filter its path.
+export CLAUDE_REDACT_INVENTORY="$ROOT/infra/inventory.json"
 
 # Remember the real remote tip before the rewrite: filter-branch also rewrites the
 # remote-tracking ref, which would make a plain --force-with-lease meaningless.
