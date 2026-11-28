@@ -5,7 +5,10 @@
     "lan_ip": "<lan-ip>",
     "public_ipv6": "<public-ipv6>",
     "updated": "2026-11-28",
-    "notes": "Source of truth for the service map. Update this after any domain, vhost, backend, port or dependency change, then run python3 -I tools/generate-maps.py"
+    "notes": "Source of truth for the service map. Update this after any domain, vhost, backend, port or dependency change, then run python3 -I tools/generate-maps.py",
+    "tailscale_name": "<tailscale-host>",
+    "tailscale_ip": "<tailscale-ip>",
+    "redacted": true
   },
   "nodes": [
     {
@@ -24,7 +27,7 @@
     },
     {
       "id": "lan",
-      "label": "LAN <lan-ip>/24",
+      "label": "LAN <lan-ip>/<port>",
       "group": "clients",
       "kind": "cloud",
       "details": "UFW allows all ports from the LAN subnet. nginx also listens on the LAN IPv4."
@@ -189,7 +192,7 @@
       "label": "blackbox :<port>",
       "group": "internal",
       "kind": "internal",
-      "details": "ICMP probes to <lan-ip>, 1.1.1.1 and an IPv6 target."
+      "details": "ICMP probes to <gateway>, 1.1.1.1 and an IPv6 target."
     },
     {
       "id": "i-speedtest",
@@ -263,43 +266,185 @@
     }
   ],
   "edges": [
-    { "from": "internet", "to": "cloudflare", "label": "DNS" },
-    { "from": "cloudflare", "to": "nginx", "label": "AAAA -> origin" },
-    { "from": "internet", "to": "nginx", "label": "443 HTTPS" },
-    { "from": "lan", "to": "nginx", "label": "LAN" },
-    { "from": "tv", "to": "s-jellyfin", "label": "<port>" },
-
-    { "from": "nginx", "to": "<private-service>", "label": "<port>" },
-    { "from": "nginx", "to": "s-dockge", "label": "<port>" },
-    { "from": "nginx", "to": "s-ntfy", "label": "<port>" },
-    { "from": "nginx", "to": "<private-service>", "label": "<port>" },
-    { "from": "nginx", "to": "s-pufferpanel", "label": "<port>" },
-    { "from": "nginx", "to": "s-jellyfin", "label": "<port>" },
-    { "from": "nginx", "to": "s-dispatcharr", "label": "<port>" },
-    { "from": "nginx", "to": "s-aiostreams", "label": "<port>" },
-    { "from": "nginx", "to": "s-grafana", "label": "<port>" },
-    { "from": "nginx", "to": "s-jupyterlab", "label": "<port>" },
-    { "from": "nginx", "to": "s-server", "label": "static" },
-
-    { "from": "s-grafana", "to": "i-prometheus", "label": "datasource" },
-    { "from": "s-grafana", "to": "i-victoria", "label": "datasource" },
-    { "from": "i-prometheus", "to": "i-node", "label": "scrape" },
-    { "from": "i-prometheus", "to": "i-cadvisor", "label": "scrape" },
-    { "from": "i-prometheus", "to": "i-mcmonitor", "label": "scrape" },
-    { "from": "i-prometheus", "to": "i-crowdsec", "label": "scrape" },
-    { "from": "i-prometheus", "to": "i-sfr", "label": "scrape" },
-    { "from": "i-prometheus", "to": "i-blackbox", "label": "scrape" },
-    { "from": "i-prometheus", "to": "i-speedtest", "label": "scrape" },
-    { "from": "i-weekly", "to": "s-grafana", "label": "report" },
-    { "from": "i-weekly", "to": "i-crowdsec", "label": "alerts" },
-    { "from": "i-weekly", "to": "internet", "label": "SMTP" },
-    { "from": "i-mcmonitor", "to": "i-minecraft", "label": "probe" },
-    { "from": "s-pufferpanel", "to": "i-minecraft", "label": "manages" },
-    { "from": "s-aiostreams", "to": "i-torrbridge", "label": "compose network" },
-    { "from": "i-torrbridge", "to": "i-torrserver", "label": "streams" },
-    { "from": "i-torrserver", "to": "i-gluetun", "label": "netns" },
-    { "from": "i-gluetun", "to": "internet", "label": "VPN egress" },
-    { "from": "s-dockge", "to": "i-docker", "label": "manages" },
-    { "from": "i-docker", "to": "i-lobechat", "label": "stopped" }
+    {
+      "from": "internet",
+      "to": "cloudflare",
+      "label": "DNS"
+    },
+    {
+      "from": "cloudflare",
+      "to": "nginx",
+      "label": "AAAA -> origin"
+    },
+    {
+      "from": "internet",
+      "to": "nginx",
+      "label": "443 HTTPS"
+    },
+    {
+      "from": "lan",
+      "to": "nginx",
+      "label": "LAN"
+    },
+    {
+      "from": "tv",
+      "to": "s-jellyfin",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "<private-service>",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "s-dockge",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "s-ntfy",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "<private-service>",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "s-pufferpanel",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "s-jellyfin",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "s-dispatcharr",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "s-aiostreams",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "s-grafana",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "s-jupyterlab",
+      "label": "<port>"
+    },
+    {
+      "from": "nginx",
+      "to": "s-server",
+      "label": "static"
+    },
+    {
+      "from": "s-grafana",
+      "to": "i-prometheus",
+      "label": "datasource"
+    },
+    {
+      "from": "s-grafana",
+      "to": "i-victoria",
+      "label": "datasource"
+    },
+    {
+      "from": "i-prometheus",
+      "to": "i-node",
+      "label": "scrape"
+    },
+    {
+      "from": "i-prometheus",
+      "to": "i-cadvisor",
+      "label": "scrape"
+    },
+    {
+      "from": "i-prometheus",
+      "to": "i-mcmonitor",
+      "label": "scrape"
+    },
+    {
+      "from": "i-prometheus",
+      "to": "i-crowdsec",
+      "label": "scrape"
+    },
+    {
+      "from": "i-prometheus",
+      "to": "i-sfr",
+      "label": "scrape"
+    },
+    {
+      "from": "i-prometheus",
+      "to": "i-blackbox",
+      "label": "scrape"
+    },
+    {
+      "from": "i-prometheus",
+      "to": "i-speedtest",
+      "label": "scrape"
+    },
+    {
+      "from": "i-weekly",
+      "to": "s-grafana",
+      "label": "report"
+    },
+    {
+      "from": "i-weekly",
+      "to": "i-crowdsec",
+      "label": "alerts"
+    },
+    {
+      "from": "i-weekly",
+      "to": "internet",
+      "label": "SMTP"
+    },
+    {
+      "from": "i-mcmonitor",
+      "to": "i-minecraft",
+      "label": "probe"
+    },
+    {
+      "from": "s-pufferpanel",
+      "to": "i-minecraft",
+      "label": "manages"
+    },
+    {
+      "from": "s-aiostreams",
+      "to": "i-torrbridge",
+      "label": "compose network"
+    },
+    {
+      "from": "i-torrbridge",
+      "to": "i-torrserver",
+      "label": "streams"
+    },
+    {
+      "from": "i-torrserver",
+      "to": "i-gluetun",
+      "label": "netns"
+    },
+    {
+      "from": "i-gluetun",
+      "to": "internet",
+      "label": "VPN egress"
+    },
+    {
+      "from": "s-dockge",
+      "to": "i-docker",
+      "label": "manages"
+    },
+    {
+      "from": "i-docker",
+      "to": "i-lobechat",
+      "label": "stopped"
+    }
   ]
 }

@@ -44,31 +44,40 @@ No public IPv4 exists, so port-forwarding is never the answer.
 
 | | Host | Backend |
 |---|---|---|
-| 🔑 | [<private-service>](https://<private-service>.marceaub.lat) | `127.0.0.1:<port>` |
-| 🎬 | [jellyfin](https://jellyfin.marceaub.lat) | `<lan-ip>:<port>` (wake-on-demand) |
-| 📊 | [grafana](https://grafana.marceaub.lat) | `127.0.0.1:<port>` |
-| 💰 | [<private-service>](https://<private-service>.marceaub.lat) | `127.0.0.1:<port>` (rate-limited login) |
-| 🔔 | [ntfy](https://ntfy.marceaub.lat) | `127.0.0.1:<port>` (read-only default) |
-| 🧪 | [jupyterlab](https://jupyterlab.marceaub.lat) | `127.0.0.1:<port>` |
-| 🐳 | [dockge](https://dockge.marceaub.lat) | `127.0.0.1:<port>` |
-| 🎮 | [pufferpanel](https://pufferpanel.marceaub.lat) | `127.0.0.1:<port>` |
-| 📺 | [dispatcharr](https://dispatcharr.marceaub.lat) | `127.0.0.1:<port>` |
-| 🎞️ | [aiostreams](https://aiostreams.marceaub.lat) | `127.0.0.1:<port>` |
+| 🔑 | [<private-service>](https://<private-service>.marceaub.lat) | loopback |
+| 🎬 | [jellyfin](https://jellyfin.marceaub.lat) | LAN, wake-on-demand |
+| 📊 | [grafana](https://grafana.marceaub.lat) | loopback |
+| 💰 | [<private-service>](https://<private-service>.marceaub.lat) | loopback, rate-limited login |
+| 🔔 | [ntfy](https://ntfy.marceaub.lat) | loopback, read-only default |
+| 🧪 | [jupyterlab](https://jupyterlab.marceaub.lat) | loopback |
+| 🐳 | [dockge](https://dockge.marceaub.lat) | loopback |
+| 🎮 | [pufferpanel](https://pufferpanel.marceaub.lat) | loopback |
+| 📺 | [dispatcharr](https://dispatcharr.marceaub.lat) | loopback |
+| 🎞️ | [aiostreams](https://aiostreams.marceaub.lat) | loopback |
 | 🌐 | [server](https://server.marceaub.lat) | static placeholder |
 
 Everything else (Prometheus, exporters, VictoriaMetrics, Gluetun, Minecraft) listens
 inside the LAN or a container network and is **not reachable from the internet by design**.
+Each backend is a loopback port; the exact numbers live in the local inventory, not here.
 
 ## 📂 Layout
 
 | Path | What |
 |---|---|
-| 📜 `host-CLAUDE.md` | The operating contract. Canonical copy of `~/CLAUDE.md` on the host |
-| 🧭 `infra/inventory.json` | Source of truth: nodes, edges, meta |
+| 📜 `host-CLAUDE.public.md` | Redacted operating contract. The real `host-CLAUDE.md` stays local |
+| 🧭 `infra/inventory.public.json` | Redacted source of truth: nodes, edges, meta |
 | ⚙️ `tools/generate-maps.py` | Inventory → hosts file + interactive map |
-| 🌍 `dns/marceaub-subdomains.txt` | Cloudflare BIND import (AAAA) |
-| 🧾 `nginx-subdomain-migration.md` | 2026-11-28 migration record |
+| 🔒 `tools/redact-public.py` | Builds the public twins, and audits the repo for leaks |
+| 🌍 `dns/marceaub-subdomains.public.txt` | Cloudflare BIND import (AAAA), origin redacted |
+| 🧾 `nginx-subdomain-migration.public.md` | 2026-11-28 migration record, ports redacted |
 | 🖥️ `personal-computer/` | Generated map + Windows hosts overrides |
+
+> [!IMPORTANT]
+> This repo is public, so addresses and backend ports live **on your machine only**.
+> `host-CLAUDE.md`, `infra/inventory.json`, the DNS snippet, the migration record and the
+> generated files are gitignored; `tools/redact-public.py` writes their `.public` twins,
+> which are the only copies committed. Those files are fully usable locally, and
+> `python3 -I tools/redact-public.py --check` fails if a tracked file ever leaks an address.
 
 ## ✨ Interactive service map
 
@@ -83,7 +92,9 @@ tailscale status              # if home is missing: sudo tailscale up
 ssh home                      # key auth, passwordless sudo
 cat ~/CLAUDE.md               # read the contract first
 
-python3 -I tools/generate-maps.py   # rebuild map + hosts entries
+python3 -I tools/generate-maps.py       # rebuild map + hosts entries
+python3 -I tools/redact-public.py       # rebuild the public twins, then commit
+python3 -I tools/redact-public.py --check   # audit tracked files for leaks
 ```
 
 Full map: see [Hosts overrides](personal-computer/README.md) for the Windows side.
@@ -100,12 +111,14 @@ Full map: see [Hosts overrides](personal-computer/README.md) for the Windows sid
 
 ```bash
 # 1. edit infra/inventory.json, bump meta.updated
-python3 -I tools/generate-maps.py                      # 2. regenerate
-ssh home "tee ~/CLAUDE.md > /dev/null" < host-CLAUDE.md # 3. push contract
-git commit -am "service: …"                             # 4. commit
+python3 -I tools/generate-maps.py                        # 2. regenerate
+ssh home "tee ~/CLAUDE.md > /dev/null" < host-CLAUDE.md  # 3. push contract
+python3 -I tools/redact-public.py                        # 4. rebuild public twins
+git commit -am "service: …"                              # 5. commit
 ```
 
-Generated files are build output. Never hand-edit them.
+Generated files are build output, and the real ones are local only. Never hand-edit them,
+and never commit them: the `.public` twins are what reach GitHub.
 
 <details>
 <summary>🤖 <b>Auto-sync on session end</b> (hook setup)</summary>

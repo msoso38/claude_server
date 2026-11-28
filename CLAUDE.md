@@ -16,6 +16,12 @@
 # Writing style for instruction files
 - **Text only** `CLAUDE.md` and `host-CLAUDE.md` are loaded into context every session: keep them plain Markdown, no emoji, badges, HTML, Mermaid or decorative tables. Icons, visuals and callouts belong in `README.md` files only.
 
+# Public repository: keep addresses out of git
+- **Public repo** The GitHub repo is public. LAN and Tailscale addresses, backend ports and the origin IPv6 must never be committed.
+- **Local-only files** `host-CLAUDE.md`, `infra/inventory.json`, `dns/marceaub-subdomains.txt`, `nginx-subdomain-migration.md`, `personal-computer/hosts-entries.txt` and `personal-computer/service-map.html` are gitignored. Keep them on disk with full detail; never `git add -f` them.
+- **Public twins** `tools/redact-public.py` writes `*.public.md`, `*.public.json`, `*.public.txt` and `personal-computer/public/`. Only those are tracked. Run it after any edit to a local-only file.
+- **Leak check** Run `python3 -I tools/redact-public.py --check`; it lists any tracked file that still contains a private address.
+
 # Maps and inventory (keep them current)
 - **Source of truth** `infra/inventory.json` lists every public host, its backend, every internal service and every dependency edge (scrape target, datasource, compose network, etc.).
 - **Update first** Any change to a domain, vhost, backend port, firewall exposure or service dependency must be added to `infra/inventory.json` (and bump `meta.updated`) **before** regenerating.
