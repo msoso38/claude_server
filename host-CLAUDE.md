@@ -126,7 +126,7 @@ Files are renamed to `*.disabled`; apt ignores them by extension.
 - `jellyfin-proxy.service` proxies to `127.0.0.1:<port>` while `jellyfin-lan.service` serves <port>. Confirm <port> is intentional before changing either.
 - `pufferpanel.service` listens on `*:<port>` (all interfaces) and the panel config binds `0.0.0.0:<port>`, so both are internet-reachable if UFW ever loses a rule. Nothing currently allows them, but bind to loopback when the panel supports it.
 - Legacy high-port configs still sit in `sites-available/` unlinked. Harmless, but remove or archive them once the user signs off.
-- Host OS reports 24.04.5 LTS; older notes said 24.04.4. Re-check with `. /etc/os-release` rather than trusting either.
+- Host OS reports 24.04.5 LTS (checked 2026-11-28). Re-check with `. /etc/os-release` before quoting a version; it moves with point releases.
 
 ## 10. When you change something
 
