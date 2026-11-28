@@ -44,7 +44,7 @@ export CLAUDE_REDACT_INVENTORY="$ROOT/infra/inventory.json"
   BEFORE=$(git -C "$SCRATCH" log --all --format=%H)
   ( cd "$SCRATCH" && FILTER_BRANCH_SQUELCH_WARNING=1 \
       git filter-branch --tree-filter "$FILTER" -- --all ) 2>&1 | tr '\r' '\n' | grep -v '^Rewrite '
-  AFTER=$(git -C "$SCRATCH" log --all --exclude=refs/original/* --format=%H)
+  AFTER=$(git -C "$SCRATCH" log --exclude=refs/original/* --all --format=%H)
   git -C "$SCRATCH" for-each-ref --format='delete %(refname)' refs/original/ \
     | git -C "$SCRATCH" update-ref --stdin || true
 
@@ -76,7 +76,8 @@ git for-each-ref --format='delete %(refname)' refs/original/ 2>/dev/null | git u
 # exist yet, so it uses the copy above.
 FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --tree-filter "$FILTER" -- --all
 echo
-echo "Verifying that no commit still contains a private address..."
+echo "Verifying that no commit still contains a private address, port or service name..."
+git for-each-ref --format='delete %(refname)' refs/original/ | git update-ref --stdin
 if ! python3 -I tools/redact-public.py --scan-history >/dev/null; then
   echo "Old addresses still reachable; investigate before pushing." >&2
   exit 1
