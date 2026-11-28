@@ -67,7 +67,8 @@ export CLAUDE_REDACT_INVENTORY="$ROOT/infra/inventory.json"
 
 # Remember the real remote tip before the rewrite: filter-branch also rewrites the
 # remote-tracking ref, which would make a plain --force-with-lease meaningless.
-REMOTE_TIP=$(git rev-parse --verify refs/remotes/origin/main 2>/dev/null || true)
+REMOTE_TIP=$(git ls-remote origin refs/heads/main 2>/dev/null | awk '{print $1}')
+[ -n "$REMOTE_TIP" ] || REMOTE_TIP=$(git rev-parse --verify refs/remotes/origin/main 2>/dev/null || true)
 
 # Clear backups from a previous attempt, or filter-branch refuses to start.
 git for-each-ref --format='delete %(refname)' refs/original/ 2>/dev/null | git update-ref --stdin || true
