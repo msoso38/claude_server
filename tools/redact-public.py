@@ -50,9 +50,8 @@ REDACTABLE = {
 # Universally meaningful ports: never redacted.
 SAFE_PORTS = {22, 80, 443}
 
-# Services kept off the public twins entirely, by node id or vhost label. Their entries
-# are removed from the JSON twin and their URLs from the generated pages.
-PRIVATE_SERVICES = {"<private-service>", "<private-service>", "<private-service>", "<private-service>"}
+# Services kept off the public twins entirely. The ids live in meta.private_services in
+# the gitignored inventory, so no service name appears in this tracked file.
 
 # Patterns that identify an address in text. Used by --check and --scan-history.
 LEAK_PATTERNS = [
@@ -72,9 +71,23 @@ SECRET_PATTERNS = [
 ]
 
 
+def inventory_path() -> pathlib.Path:
+    """The inventory is gitignored, so the scrub filter must find it from the repo root."""
+    if INVENTORY.exists():
+        return INVENTORY
+    top = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    if top:
+        candidate = pathlib.Path(top) / "infra" / "inventory.json"
+        if candidate.exists():
+            return candidate
+    return INVENTORY
+
+
 def load_inventory() -> dict:
     try:
-        with INVENTORY.open(encoding="utf-8") as fh:
+        with inventory_path().open(encoding="utf-8") as fh:
             return json.load(fh)
     except (OSError, json.JSONDecodeError):
         return {}
@@ -102,6 +115,27 @@ def exact_map(inventory: dict) -> dict[str, str]:
     if meta.get("public_ipv6"):
         mapping[str(meta["public_ipv6"])] = "<public-ipv6>"
     return mapping
+
+
+def private_services(inventory: dict) -> set[str]:
+    """Node ids and vhost labels that must never reach a twin."""
+    ids = set(inventory.get("meta", {}).get("private_services", []))
+    labels = set()
+    for node in inventory.get("nodes", []):
+        if node.get("id") in ids and node.get("label"):
+            labels.add(str(node["label"]).split(".")[0])
+    return ids | labels
+
+
+def replace_names(text: str, inventory: dict) -> tuple[str, int]:
+    """Replace private service names wherever they appear, for history rewrites."""
+    count = 0
+    for name in sorted(private_services(inventory), key=len, reverse=True):
+        if not name:
+            continue
+        text, n = re.subn(rf"(?i)\b{re.escape(name)}\b", "<private-service>", text)
+        count += n
+    return text, count
 
 
 def backend_ports(inventory: dict) -> list[int]:
@@ -166,13 +200,14 @@ def redact_json(value, inventory: dict, counter: list[int] | None = None):
     return value
 
 
-def strip_private_services(text: str) -> tuple[str, int]:
+def strip_private_services(text: str, inventory: dict) -> tuple[str, int]:
     """Drop line entries and URLs that name a private service."""
+    names = private_services(inventory)
     removed = 0
     kept = []
     for line in text.splitlines(keepends=True):
         lowered = line.lower()
-        if any(name in lowered for name in PRIVATE_SERVICES):
+        if any(name and name in lowered for name in names):
             removed += 1
             continue
         kept.append(line)
@@ -185,6 +220,20 @@ def scrub_secrets(text: str) -> str:
     return text
 
 
+def names_in_place(names: list[str]) -> None:
+    """Replace private service names in the given files. Used by the history scrub."""
+    inventory = load_inventory()
+    for name in names:
+        path = pathlib.Path(name)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        replaced, _ = replace_names(text, inventory)
+        if replaced != text:
+            path.write_text(replaced, encoding="utf-8")
+
+
 def tracked_files() -> list[str]:
     out = subprocess.run(
         ["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=True
@@ -195,6 +244,7 @@ def tracked_files() -> list[str]:
 def check() -> int:
     """Report every tracked file that still contains a private address."""
     combined = re.compile("|".join(LEAK_PATTERNS))
+    names = private_services(load_inventory())
     problems = 0
     for rel in tracked_files():
         try:
@@ -202,13 +252,13 @@ def check() -> int:
         except OSError:
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
-            if combined.search(line):
+            if combined.search(line) or any(n and n in line.lower() for n in names):
                 print(f"{rel}:{lineno}: leaks address: {line.strip()[:120]}")
                 problems += 1
     if problems:
         print(f"\n{problems} leaking line(s). Track public twins instead.")
         return 1
-    print("No private addresses in tracked files.")
+    print("No private addresses or service names in tracked files.")
     return 0
 
 
@@ -219,6 +269,7 @@ def scan_history() -> int:
     and misses character classes such as \\d.
     """
     combined = re.compile("|".join(LEAK_PATTERNS))
+    names = private_services(load_inventory())
 
     def git(*args: str) -> str:
         return subprocess.run(
@@ -230,7 +281,12 @@ def scan_history() -> int:
         sha = line.split(" ", 1)[0]
         for rel in git("ls-tree", "-r", "--name-only", sha).splitlines():
             blob = git("show", f"{sha}:{rel}")
-            if combined.search(blob) or scrub_secrets(blob) != blob:
+            lowered = blob.lower()
+            if (
+                combined.search(blob)
+                or scrub_secrets(blob) != blob
+                or any(n and n in lowered for n in names)
+            ):
                 print(f"{line}  ({rel})")
                 hits += 1
                 break
@@ -254,6 +310,7 @@ def write_in_place(names: list[str]) -> None:
         except (OSError, UnicodeDecodeError):
             continue
         redacted, _ = redact(text, inventory)
+        redacted, _ = replace_names(redacted, inventory)
         redacted = scrub_secrets(redacted)
         if redacted != text:
             path.write_text(redacted, encoding="utf-8")
@@ -274,24 +331,25 @@ def write_twins() -> int:
         if twin_rel.endswith(".json"):
             counter = [0]
             data = redact_json(json.loads(original), inventory, counter)
+            names = private_services(inventory)
             data["nodes"] = [
                 n for n in data.get("nodes", [])
-                if n.get("id") not in PRIVATE_SERVICES
-                and n.get("label", "").split(".")[0] not in PRIVATE_SERVICES
+                if n.get("id") not in names
+                and n.get("label", "").split(".")[0] not in names
             ]
             kept_ids = {n.get("id") for n in data["nodes"]}
             data["edges"] = [
                 e for e in data.get("edges", [])
                 if e.get("from") in kept_ids and e.get("to") in kept_ids
             ]
-            for internal in ("retired_ports", "message_replacements"):
+            for internal in ("retired_ports", "message_replacements", "private_services"):
                 data.get("meta", {}).pop(internal, None)
             data.setdefault("meta", {})["redacted"] = True
             twin.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             count = counter[0]
         else:
             text, count = redact(original, inventory)
-            text, removed = strip_private_services(text)
+            text, removed = strip_private_services(text, inventory)
             count += removed
             if twin_rel.endswith(".md"):
                 header = (
@@ -313,6 +371,9 @@ def main(argv: list[str]) -> int:
         return 0
     if "--in-place" in argv:
         write_in_place([arg for arg in argv if arg != "--in-place"])
+        return 0
+    if "--names-in-place" in argv:
+        names_in_place([arg for arg in argv if arg != "--names-in-place"])
         return 0
     if "--scan-history" in argv:
         return scan_history()

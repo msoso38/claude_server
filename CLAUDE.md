@@ -20,7 +20,7 @@
 - **Public repo** The GitHub repo is public. LAN and Tailscale addresses, backend ports and the origin IPv6 must never be committed.
 - **Local-only files** `host-CLAUDE.md`, `infra/inventory.json`, `dns/marceaub-subdomains.txt`, `nginx-subdomain-migration.md`, `personal-computer/hosts-entries.txt` and `personal-computer/service-map.html` are gitignored. Keep them on disk with full detail; never `git add -f` them.
 - **Public twins** `tools/redact-public.py` writes `*.public.md`, `*.public.json`, `*.public.txt` and `personal-computer/public/`. Only those are tracked. Run it after any edit to a local-only file.
-- **Private services** <private-service> and <private-service> Budget stay out of the public twins entirely (`PRIVATE_SERVICES` in `tools/redact-public.py`). Keep their full entries in the local inventory and contract.
+- **Private services** Services listed in `meta.private_services` of `infra/inventory.json` stay out of the public twins entirely: their nodes, edges, lines and names are removed. Keep their full entries in the local inventory and contract.
 - **Leak check** Run `python3 -I tools/redact-public.py --check`; it lists any tracked file that still contains a private address.
 
 # Maps and inventory (keep them current)

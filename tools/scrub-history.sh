@@ -36,7 +36,7 @@ if [ "$APPLY" != "--apply" ]; then
   REDACTOR=$(mktemp -d)/redact-public.py
   trap 'rm -rf "$(dirname "$SCRATCH")" "$(dirname "$REDACTOR")"' EXIT
   cp tools/redact-public.py "$REDACTOR"
-  FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place"
+  FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place; git ls-files -z | xargs -0 python3 -I $REDACTOR --names-in-place"
 
   BEFORE=$(git -C "$SCRATCH" log --all --format=%H)
   ( cd "$SCRATCH" && FILTER_BRANCH_SQUELCH_WARNING=1 \
@@ -55,7 +55,7 @@ fi
 REDACTOR=$(mktemp -d)/redact-public.py
 trap 'rm -rf "$(dirname "$REDACTOR")"' EXIT
 cp tools/redact-public.py "$REDACTOR"
-FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place"
+FILTER="git ls-files -z | xargs -0 python3 -I $REDACTOR --in-place; git ls-files -z | xargs -0 python3 -I $REDACTOR --names-in-place"
 
 # Remember the real remote tip before the rewrite: filter-branch also rewrites the
 # remote-tracking ref, which would make a plain --force-with-lease meaningless.
